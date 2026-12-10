@@ -1,4 +1,7 @@
 export type TradeSide = "BUY" | "SELL";
+export type CalcMode = "price" | "move";
+export type MoveUnit = "pips" | "points";
+export type MoveDirection = "profit" | "loss";
 
 export interface CalculatorResult {
   isValid: boolean;
@@ -17,8 +20,6 @@ export interface LotMetrics {
   sl40: number;
   tp80: number;
 }
-
-export const QUICK_LOT_SIZES = ["0.01", "0.05", "0.10", "0.50", "1.00"] as const;
 
 export const QUICK_REFERENCE_ROWS = [
   { lot: "0.01", pipValue: "$0.10" },
@@ -43,48 +44,15 @@ function normalizeZero(value: number): number {
   return Math.abs(value) < 1e-9 ? 0 : value;
 }
 
-/**
- * Calculates XAUUSD pips and estimated P/L using the teacher's convention:
- * - Pips = Price Difference * 10
- * - Profit/Loss = Lot Size * 10 * Number of Pips
- */
-export function calculateXauPnl(
-  side: TradeSide,
-  entryInput: string,
-  exitInput: string,
+function buildPnlResult(
+  priceMovement: number,
+  pips: number,
+  signedPips: number,
   lotInput: string
 ): CalculatorResult {
-  const entry = Number.parseFloat(entryInput);
-  const exit = Number.parseFloat(exitInput);
   const lot = Number.parseFloat(lotInput);
-
-  const hasValidPrices =
-    entryInput.trim() !== "" &&
-    exitInput.trim() !== "" &&
-    Number.isFinite(entry) &&
-    Number.isFinite(exit) &&
-    entry >= 0 &&
-    exit >= 0;
-
   const hasValidLot =
     lotInput.trim() !== "" && Number.isFinite(lot) && lot >= 0;
-
-  if (!hasValidPrices) {
-    return {
-      isValid: false,
-      hasLot: hasValidLot,
-      priceMovement: 0,
-      pips: 0,
-      signedPips: 0,
-      estimatedPnl: 0,
-      outcome: "Pending",
-    };
-  }
-
-  const rawDiff = side === "BUY" ? exit - entry : entry - exit;
-  const priceMovement = normalizeZero(Math.abs(exit - entry));
-  const pips = normalizeZero(priceMovement * 10);
-  const signedPips = normalizeZero(rawDiff * 10);
 
   if (!hasValidLot) {
     return {
@@ -116,6 +84,81 @@ export function calculateXauPnl(
     estimatedPnl,
     outcome,
   };
+}
+
+function emptyResult(lotInput: string): CalculatorResult {
+  const lot = Number.parseFloat(lotInput);
+  const hasValidLot =
+    lotInput.trim() !== "" && Number.isFinite(lot) && lot >= 0;
+
+  return {
+    isValid: false,
+    hasLot: hasValidLot,
+    priceMovement: 0,
+    pips: 0,
+    signedPips: 0,
+    estimatedPnl: 0,
+    outcome: "Pending",
+  };
+}
+
+/**
+ * Calculates XAUUSD pips and estimated P/L from Entry and Exit prices:
+ * - Pips = Price Difference * 10
+ * - Profit/Loss = Lot Size * 10 * Number of Pips
+ */
+export function calculateXauPnl(
+  side: TradeSide,
+  entryInput: string,
+  exitInput: string,
+  lotInput: string
+): CalculatorResult {
+  const entry = Number.parseFloat(entryInput);
+  const exit = Number.parseFloat(exitInput);
+
+  const hasValidPrices =
+    entryInput.trim() !== "" &&
+    exitInput.trim() !== "" &&
+    Number.isFinite(entry) &&
+    Number.isFinite(exit) &&
+    entry >= 0 &&
+    exit >= 0;
+
+  if (!hasValidPrices) {
+    return emptyResult(lotInput);
+  }
+
+  const rawDiff = side === "BUY" ? exit - entry : entry - exit;
+  const priceMovement = normalizeZero(Math.abs(exit - entry));
+  const pips = normalizeZero(priceMovement * 10);
+  const signedPips = normalizeZero(rawDiff * 10);
+
+  return buildPnlResult(priceMovement, pips, signedPips, lotInput);
+}
+
+/**
+ * Calculates XAUUSD points, pips, and estimated P/L directly from a pip or point move
+ * using the convention 1 point = 10 pips.
+ */
+export function calculateXauByMove(
+  unit: MoveUnit,
+  direction: MoveDirection,
+  amountInput: string,
+  lotInput: string
+): CalculatorResult {
+  const raw = Number.parseFloat(amountInput);
+  const hasValidAmount =
+    amountInput.trim() !== "" && Number.isFinite(raw) && raw >= 0;
+
+  if (!hasValidAmount) {
+    return emptyResult(lotInput);
+  }
+
+  const pips = normalizeZero(unit === "points" ? raw * 10 : raw);
+  const priceMovement = normalizeZero(unit === "points" ? raw : raw / 10);
+  const signedPips = normalizeZero(direction === "loss" ? -pips : pips);
+
+  return buildPnlResult(priceMovement, pips, signedPips, lotInput);
 }
 
 export function formatCurrency(amount: number, showPlus = true): string {

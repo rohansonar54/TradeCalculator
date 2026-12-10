@@ -139,7 +139,7 @@ export function ReferenceGuide() {
         className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs leading-relaxed text-amber-950 sm:text-sm dark:text-amber-100"
       >
         <span className="font-bold">Important:</span> This calculator follows
-        your teacher&apos;s convention: 1 price point = 10 pips and 1.00 lot =
+        the convention: 1 price point = 10 pips and 1.00 lot =
         $10 per pip. Actual Exness MT5 results can differ depending on XAUUSD
         contract specifications, tick value, spread and commission. Verify these
         before using real money.
